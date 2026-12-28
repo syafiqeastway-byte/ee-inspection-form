@@ -269,13 +269,10 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
-  // Sync Form Number when Machine Type switches from Google Sheet (BATTERY / ENGINE sheet last row)
+  // Reset Form Number to blank when Machine Type switches (auto-generated on submit)
   useEffect(() => {
-    setFormNo('Loading Form No...');
-    fetchBackendFormNo(machineType, savedInspections).then((num) => {
-      setFormNo(num);
-    });
-  }, [machineType, savedInspections]);
+    setFormNo('');
+  }, [machineType]);
 
   // Click outside PMA dropdown handler
   useEffect(() => {
@@ -468,8 +465,7 @@ export default function App() {
 
   // Reset Entire Form
   const resetFormState = () => {
-    const nextFormNum = generateNextFormNumber(machineType);
-    setFormNo(nextFormNum);
+    setFormNo('');
     setTypeOfInspection('');
     setPmaNumber('');
     setBrand('');
@@ -618,9 +614,9 @@ export default function App() {
       statusMessage: 'Synchronizing latest Form Number...'
     });
 
-    let activeFormNo = (formNo && formNo !== 'Loading Form No...') ? formNo : generateNextFormNumber(machineType);
+    let activeFormNo = '';
 
-    // Live re-check of latest Form Number from Google Sheet to avoid duplicate form numbers across concurrent users
+    // Check latest Form Number from Google Sheet (BATTERY or ENGINE type) before generating the digital form
     try {
       const freshFormNo = await fetchBackendFormNo(machineType, savedInspections);
       if (freshFormNo && (freshFormNo.startsWith('EE-IFE-') || freshFormNo.startsWith('EE-IFB-'))) {
@@ -629,6 +625,11 @@ export default function App() {
       }
     } catch (formNoErr) {
       console.warn('Real-time form number check notice:', formNoErr);
+    }
+
+    if (!activeFormNo) {
+      activeFormNo = generateNextFormNumber(machineType);
+      setFormNo(activeFormNo);
     }
 
     // 1. Sequential upload of active images to Google Drive with progress counter (1/16, 2/16, etc.)
@@ -872,13 +873,8 @@ export default function App() {
     // Keep reference of completed record for notification banner
     setRecentSubmittedRecord(newRecord);
 
-    // Reset Form for brand new entry
+    // Reset Form for brand new entry (Form No remains blank until next submit)
     resetFormState();
-
-    // Fetch next real Form No from Google Sheet
-    fetchBackendFormNo(machineType, updatedHistory).then((num) => {
-      if (num) setFormNo(num);
-    });
 
     // Go directly to the very top section to fill in a new form
     window.scrollTo({ top: 0, behavior: 'smooth' });
